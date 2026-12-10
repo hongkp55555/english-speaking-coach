@@ -132,6 +132,27 @@ details ol{padding-left:18px;margin:8px 0 0;font-size:12.5px;color:#334155}
 #toast.err{background:#b91c1c}
 .empty{color:var(--mut);text-align:center;padding:30px 10px}
 .limit{font-size:11.5px;color:var(--mut);margin-top:4px}
+#segAccent{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}#segAccent button{min-width:0;padding:7px 2px;white-space:nowrap;font-size:12.3px}
+.gal{display:flex;flex-direction:column;gap:6px;max-height:430px;overflow:auto;padding:2px 2px 2px 0}
+.vcard{border:1.5px solid var(--line);border-radius:12px;padding:9px 10px;cursor:pointer;background:#fff;transition:.12s}
+.vcard:hover{border-color:#93c5fd}
+.vcard.sel{border-color:var(--pri);background:var(--soft);box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+.vcard.off{cursor:default;background:#f8fafc;opacity:.75}
+.vtop{display:flex;align-items:center;gap:6px}
+.vtop b{font-size:14px}
+.vg{font-size:11.5px;color:var(--mut)}
+.stars{font-size:11px;color:#f59e0b;letter-spacing:-1px;margin-left:auto}
+.vplay{border:1px solid var(--line);background:#fff;border-radius:99px;width:30px;height:30px;cursor:pointer;flex:none;font-size:11px}
+.vplay:hover{background:var(--pri);color:#fff;border-color:var(--pri)}
+.vd{font-size:12.3px;color:#334155;margin-top:3px;line-height:1.45}
+.vtags{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.vtags span{font-size:10.5px;background:#f1f5f9;color:#475569;border-radius:99px;padding:1px 7px}
+.vtags span.hot{background:#dbeafe;color:#1e40af;font-weight:700}
+.vwhere{font-size:11px;color:#b45309;margin-top:4px}
+.vraw{font-size:10.5px;color:#94a3b8;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.galhead{display:flex;justify-content:space-between;align-items:center;margin:4px 0 6px;font-size:12px;color:var(--mut)}
+.galhead label{display:flex;gap:4px;align-items:center;cursor:pointer}
+details.more{margin-top:8px}details.more summary{font-size:12.5px;color:var(--mut)}
 .count{font-size:11.5px;color:var(--mut);text-align:right;margin-top:-8px}
 .count.over{color:var(--bad);font-weight:700}
 .hist{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:12px}
@@ -291,8 +312,9 @@ details ol{padding-left:18px;margin:8px 0 0;font-size:12.5px;color:#334155}
         <div class="small" id="engineDesc"></div>
       </div>
       <div class="field" id="browserVoiceBox">
-        <label class="f">세부 음성 선택 <span style="font-weight:400">(★ = 신경망 자연 음성)</span></label>
-        <select id="voiceSel"></select>
+        <div class="galhead"><b style="color:var(--ink)">목소리 고르기</b><label><input type="checkbox" id="allGender"> 남녀 모두</label></div>
+        <div class="gal" id="voiceGal"></div>
+        <details class="more" id="moreVoices"><summary></summary><div class="gal" id="voiceGalOff" style="margin-top:6px"></div></details>
         <div id="voiceTip"></div>
       </div>
       <div class="az" id="azBox">
@@ -313,8 +335,8 @@ details ol{padding-left:18px;margin:8px 0 0;font-size:12.5px;color:#334155}
         <select id="azRegion"></select>
         <button class="btn pri" id="azTest" style="width:100%;margin-top:10px">🔌 연결 테스트</button>
         <div id="azMsg"></div>
-        <label class="f" style="margin-top:8px">프리미엄 음성 선택</label>
-        <select id="azVoice"></select>
+        <div class="galhead" style="margin-top:12px"><b style="color:var(--ink)">프리미엄 목소리 고르기</b><label><input type="checkbox" id="allGenderAz"> 남녀 모두</label></div>
+        <div class="gal" id="azGal"></div>
         <div class="small">🔒 키는 이 기기의 브라우저에만 저장되고 Microsoft로만 전송됩니다. 키는 비밀번호처럼 다른 사람에게 알려주지 마세요. · <a href="#" id="azForget">키 지우기</a></div>
       </div>
       <div class="field">
@@ -402,13 +424,143 @@ const saveIdx = () => { const d = LS.get('esc.doc', null); if(d && d.key === S.d
 
 /* ============================== 억양 / 음성 ============================== */
 const ACCENTS = {
-  'en-US': {label:'🇺🇸 미국', azure:{female:['en-US-AvaNeural','en-US-JennyNeural','en-US-AriaNeural','en-US-EmmaNeural'], male:['en-US-AndrewNeural','en-US-GuyNeural','en-US-BrianNeural','en-US-DavisNeural']}},
-  'en-GB': {label:'🇬🇧 영국', azure:{female:['en-GB-SoniaNeural','en-GB-LibbyNeural','en-GB-MaisieNeural'], male:['en-GB-RyanNeural','en-GB-ThomasNeural','en-GB-AlfieNeural']}},
-  'en-AU': {label:'🇦🇺 호주', azure:{female:['en-AU-NatashaNeural','en-AU-AnnetteNeural'], male:['en-AU-WilliamNeural','en-AU-DarrenNeural']}},
-  'en-CA': {label:'🇨🇦 캐나다', azure:{female:['en-CA-ClaraNeural'], male:['en-CA-LiamNeural']}},
-  'en-IE': {label:'🇮🇪 아일랜드', azure:{female:['en-IE-EmilyNeural'], male:['en-IE-ConnorNeural']}},
-  'en-IN': {label:'🇮🇳 인도', azure:{female:['en-IN-NeerjaNeural'], male:['en-IN-PrabhatNeural']}}
+  'en-US': {label:'🇺🇸 미국'}, 'en-GB': {label:'🇬🇧 영국'}, 'en-AU': {label:'🇦🇺 호주'}, 'en-CA': {label:'🇨🇦 캐나다'},
+  'en-IE': {label:'🇮🇪 아일랜드'}, 'en-IN': {label:'🇮🇳 인도'}, 'en-NZ': {label:'🇳🇿 뉴질랜드'}, 'en-ZA': {label:'🇿🇦 남아공'}
 };
+/* 음성 사전: n=이름, a=억양, g=f/m, f=종류(ms=Microsoft 자연음성[Edge·프리미엄], az=프리미엄 전용, g=Google, ap=Apple, win=Windows 기본), d=특징, t=태그, k=어린이 */
+const VCAT = [
+  // 🇺🇸 Microsoft Natural
+  {n:'Ava',a:'en-US',g:'f',f:'ms',d:'따뜻하고 표현력이 풍부한 젊은 여성. 감정이 자연스럽게 실려 대화 연습에 가장 좋아요.',t:['추천','대화','감정 표현']},
+  {n:'Andrew',a:'en-US',g:'m',f:'ms',d:'차분하고 믿음직한 30대 남성. 꾸밈없는 일상 대화체.',t:['추천','대화','차분함']},
+  {n:'Emma',a:'en-US',g:'f',f:'ms',d:'밝고 쾌활한 여성. 또박또박 친절하게 말해 듣기 쉬워요.',t:['밝음','또렷함']},
+  {n:'Brian',a:'en-US',g:'m',f:'ms',d:'편안하고 캐주얼한 젊은 남성. 친구와 이야기하는 느낌.',t:['캐주얼','대화']},
+  {n:'Jenny',a:'en-US',g:'f',f:'ms',d:'상냥하고 친근한 표준 미국 여성. 가장 무난하고 많이 쓰이는 목소리.',t:['표준','친근함']},
+  {n:'Aria',a:'en-US',g:'f',f:'ms',d:'자신감 있고 또렷한 여성. 뉴스·설명문 읽기에 잘 어울려요.',t:['뉴스','또렷함']},
+  {n:'Guy',a:'en-US',g:'m',f:'ms',d:'힘 있고 열정적인 남성. 발표·내레이션 느낌.',t:['발표','내레이션']},
+  {n:'Christopher',a:'en-US',g:'m',f:'ms',d:'낮고 무게감 있는 남성. 뉴스 앵커 같은 신뢰감.',t:['뉴스','낮은 톤']},
+  {n:'Michelle',a:'en-US',g:'f',f:'ms',d:'부드럽고 다정한 여성. 편안하게 듣기 좋아요.',t:['부드러움']},
+  {n:'Eric',a:'en-US',g:'m',f:'ms',d:'담담하고 이성적인 남성. 설명·강의체.',t:['강의','담담함']},
+  {n:'Roger',a:'en-US',g:'m',f:'ms',d:'활기찬 중년 남성. 생동감 있는 말투.',t:['활기','중년']},
+  {n:'Steffan',a:'en-US',g:'m',f:'ms',d:'차분하고 논리적인 남성. 또렷한 발음.',t:['차분함','또렷함']},
+  {n:'Ana',a:'en-US',g:'f',f:'ms',k:1,d:'귀여운 어린이(여자아이) 목소리. 동화·초등 영어에 좋아요.',t:['어린이','동화']},
+  {n:'Davis',a:'en-US',g:'m',f:'az',d:'낮고 편안한 남성. 오디오북처럼 차분한 대화.',t:['차분함','오디오북']},
+  {n:'Jane',a:'en-US',g:'f',f:'az',d:'생기 있고 자연스러운 여성.',t:['생기']},
+  {n:'Jason',a:'en-US',g:'m',f:'az',d:'젊고 친근한 남성.',t:['친근함']},
+  {n:'Sara',a:'en-US',g:'f',f:'az',d:'발랄한 10대 후반~20대 여성.',t:['발랄함','젊음']},
+  {n:'Tony',a:'en-US',g:'m',f:'az',d:'유쾌하고 에너지 넘치는 남성.',t:['유쾌함']},
+  {n:'Nancy',a:'en-US',g:'f',f:'az',d:'성숙하고 차분한 여성.',t:['성숙함']},
+  {n:'Cora',a:'en-US',g:'f',f:'az',d:'따뜻하고 공감하는 말투의 여성.',t:['따뜻함']},
+  {n:'Elizabeth',a:'en-US',g:'f',f:'az',d:'품위 있고 또렷한 여성. 발표문에 어울려요.',t:['발표']},
+  {n:'Jacob',a:'en-US',g:'m',f:'az',d:'명랑하고 친절한 남성.',t:['명랑함']},
+  // 🇺🇸 Google / Apple / Windows
+  {n:'Google US English',a:'en-US',g:'f',f:'g',d:'Google 기본 미국 여성 음성. 자연스러운 편이에요.',t:['Chrome','안드로이드']},
+  {n:'Samantha',a:'en-US',g:'f',f:'ap',d:'아이폰·맥의 대표 미국 여성 음성. 또렷하고 친숙해요.',t:['아이폰','표준']},
+  {n:'Ava',a:'en-US',g:'f',f:'ap',d:'Apple 고품질 미국 여성 음성 (Premium/향상됨).',t:['아이폰','고품질']},
+  {n:'Zoe',a:'en-US',g:'f',f:'ap',d:'Apple 젊은 미국 여성 음성. 밝고 자연스러워요.',t:['아이폰','밝음']},
+  {n:'Allison',a:'en-US',g:'f',f:'ap',d:'Apple 차분한 미국 여성 음성.',t:['아이폰']},
+  {n:'Susan',a:'en-US',g:'f',f:'ap',d:'Apple 성숙한 미국 여성 음성.',t:['아이폰']},
+  {n:'Evan',a:'en-US',g:'m',f:'ap',d:'Apple 젊은 미국 남성 음성. 자연스러운 대화체.',t:['아이폰','대화']},
+  {n:'Nathan',a:'en-US',g:'m',f:'ap',d:'Apple 또렷한 미국 남성 음성.',t:['아이폰']},
+  {n:'Tom',a:'en-US',g:'m',f:'ap',d:'Apple 중후한 미국 남성 음성.',t:['아이폰']},
+  {n:'Alex',a:'en-US',g:'m',f:'ap',d:'맥의 미국 남성 음성. 숨소리까지 자연스러워요.',t:['맥']},
+  {n:'Aaron',a:'en-US',g:'m',f:'ap',d:'Siri 스타일 미국 남성 음성.',t:['아이폰']},
+  {n:'Nicky',a:'en-US',g:'f',f:'ap',d:'Siri 스타일 미국 여성 음성.',t:['아이폰']},
+  {n:'Zira',a:'en-US',g:'f',f:'win',d:'Windows 기본 여성 음성. 또렷하지만 기계음에 가까워요.',t:['Windows']},
+  {n:'David',a:'en-US',g:'m',f:'win',d:'Windows 기본 남성 음성. 또렷하지만 기계음에 가까워요.',t:['Windows']},
+  {n:'Mark',a:'en-US',g:'m',f:'win',d:'Windows 기본 남성 음성.',t:['Windows']},
+  // 🇬🇧
+  {n:'Sonia',a:'en-GB',g:'f',f:'ms',d:'우아하고 부드러운 영국 여성. BBC 느낌의 표준 영국 발음.',t:['추천','표준 영국식']},
+  {n:'Ryan',a:'en-GB',g:'m',f:'ms',d:'밝고 친근한 영국 남성. 듣기 편한 표준 발음.',t:['추천','친근함']},
+  {n:'Libby',a:'en-GB',g:'f',f:'ms',d:'상냥한 젊은 영국 여성. 일상 대화체.',t:['대화','젊음']},
+  {n:'Thomas',a:'en-GB',g:'m',f:'ms',d:'점잖고 차분한 영국 남성. 신사적인 말투.',t:['차분함','격식']},
+  {n:'Maisie',a:'en-GB',g:'f',f:'ms',k:1,d:'영국 어린이(여자아이) 목소리.',t:['어린이','동화']},
+  {n:'Alfie',a:'en-GB',g:'m',f:'az',d:'젊고 캐주얼한 영국 남성.',t:['캐주얼']},
+  {n:'Bella',a:'en-GB',g:'f',f:'az',d:'발랄한 젊은 영국 여성.',t:['발랄함']},
+  {n:'Olivia',a:'en-GB',g:'f',f:'az',d:'따뜻하고 차분한 영국 여성.',t:['따뜻함']},
+  {n:'Oliver',a:'en-GB',g:'m',f:'az',d:'부드러운 영국 남성.',t:['부드러움']},
+  {n:'Hollie',a:'en-GB',g:'f',f:'az',d:'명랑한 영국 여성.',t:['명랑함']},
+  {n:'Elliot',a:'en-GB',g:'m',f:'az',d:'또렷한 젊은 영국 남성.',t:['또렷함']},
+  {n:'Abbie',a:'en-GB',g:'f',f:'az',d:'친근한 영국 여성.',t:['친근함']},
+  {n:'Noah',a:'en-GB',g:'m',f:'az',d:'차분한 영국 남성.',t:['차분함']},
+  {n:'Google UK English Female',a:'en-GB',g:'f',f:'g',d:'Google 영국 여성 음성. 단정한 영국 발음.',t:['Chrome']},
+  {n:'Google UK English Male',a:'en-GB',g:'m',f:'g',d:'Google 영국 남성 음성. 단정한 영국 발음.',t:['Chrome']},
+  {n:'Daniel',a:'en-GB',g:'m',f:'ap',d:'아이폰·맥의 대표 영국 남성. BBC 아나운서 스타일.',t:['아이폰','표준 영국식']},
+  {n:'Kate',a:'en-GB',g:'f',f:'ap',d:'Apple 영국 여성 음성. 우아한 말투.',t:['아이폰']},
+  {n:'Serena',a:'en-GB',g:'f',f:'ap',d:'Apple 영국 여성 음성. 부드러운 톤.',t:['아이폰']},
+  {n:'Stephanie',a:'en-GB',g:'f',f:'ap',d:'Apple 영국 여성 음성.',t:['아이폰']},
+  {n:'Arthur',a:'en-GB',g:'m',f:'ap',d:'Siri 스타일 영국 남성 음성.',t:['아이폰']},
+  {n:'Martha',a:'en-GB',g:'f',f:'ap',d:'Siri 스타일 영국 여성 음성.',t:['아이폰']},
+  {n:'Hazel',a:'en-GB',g:'f',f:'win',d:'Windows 영국 여성 음성. 기계음에 가까워요.',t:['Windows']},
+  {n:'George',a:'en-GB',g:'m',f:'win',d:'Windows 영국 남성 음성. 기계음에 가까워요.',t:['Windows']},
+  {n:'Susan',a:'en-GB',g:'f',f:'win',d:'Windows 영국 여성 음성.',t:['Windows']},
+  // 🇦🇺
+  {n:'Natasha',a:'en-AU',g:'f',f:'ms',d:'밝고 경쾌한 호주 여성. 특유의 호주 억양이 뚜렷해요.',t:['추천','호주 억양']},
+  {n:'William',a:'en-AU',g:'m',f:'ms',d:'느긋하고 친근한 호주 남성.',t:['추천','친근함']},
+  {n:'Annette',a:'en-AU',g:'f',f:'az',d:'차분한 호주 여성.',t:['차분함']},
+  {n:'Freya',a:'en-AU',g:'f',f:'az',d:'젊고 발랄한 호주 여성.',t:['발랄함']},
+  {n:'Darren',a:'en-AU',g:'m',f:'az',d:'활기찬 호주 남성.',t:['활기']},
+  {n:'Neil',a:'en-AU',g:'m',f:'az',d:'중후한 호주 남성.',t:['중후함']},
+  {n:'Karen',a:'en-AU',g:'f',f:'ap',d:'아이폰·맥의 호주 여성 음성.',t:['아이폰']},
+  {n:'Lee',a:'en-AU',g:'m',f:'ap',d:'Apple 호주 남성 음성.',t:['아이폰']},
+  {n:'Catherine',a:'en-AU',g:'f',f:'win',d:'Windows 호주 여성 음성.',t:['Windows']},
+  {n:'James',a:'en-AU',g:'m',f:'win',d:'Windows 호주 남성 음성.',t:['Windows']},
+  // 🇨🇦
+  {n:'Clara',a:'en-CA',g:'f',f:'ms',d:'상냥한 캐나다 여성. 미국식과 비슷하지만 더 부드러워요.',t:['추천']},
+  {n:'Liam',a:'en-CA',g:'m',f:'ms',d:'친근한 캐나다 남성.',t:['추천']},
+  {n:'Linda',a:'en-CA',g:'f',f:'win',d:'Windows 캐나다 여성 음성.',t:['Windows']},
+  {n:'Richard',a:'en-CA',g:'m',f:'win',d:'Windows 캐나다 남성 음성.',t:['Windows']},
+  // 🇮🇪
+  {n:'Emily',a:'en-IE',g:'f',f:'ms',d:'경쾌한 아일랜드 여성. 노래하듯 오르내리는 억양.',t:['추천','아일랜드 억양']},
+  {n:'Connor',a:'en-IE',g:'m',f:'ms',d:'따뜻한 아일랜드 남성.',t:['추천']},
+  {n:'Moira',a:'en-IE',g:'f',f:'ap',d:'아이폰·맥의 아일랜드 여성 음성.',t:['아이폰']},
+  {n:'Sean',a:'en-IE',g:'m',f:'win',d:'Windows 아일랜드 남성 음성.',t:['Windows']},
+  // 🇮🇳
+  {n:'Neerja',a:'en-IN',g:'f',f:'ms',d:'또렷한 인도 영어 여성. 비즈니스 영어에 자주 들리는 억양.',t:['추천','비즈니스']},
+  {n:'Prabhat',a:'en-IN',g:'m',f:'ms',d:'차분한 인도 영어 남성.',t:['추천']},
+  {n:'Aarav',a:'en-IN',g:'m',f:'az',d:'젊은 인도 남성.',t:['젊음']},
+  {n:'Ananya',a:'en-IN',g:'f',f:'az',d:'밝은 인도 여성.',t:['밝음']},
+  {n:'Kunal',a:'en-IN',g:'m',f:'az',d:'친근한 인도 남성.',t:['친근함']},
+  {n:'Rishi',a:'en-IN',g:'m',f:'ap',d:'아이폰·맥의 인도 영어 남성 음성.',t:['아이폰']},
+  {n:'Veena',a:'en-IN',g:'f',f:'ap',d:'Apple 인도 영어 여성 음성.',t:['아이폰']},
+  {n:'Heera',a:'en-IN',g:'f',f:'win',d:'Windows 인도 영어 여성 음성.',t:['Windows']},
+  {n:'Ravi',a:'en-IN',g:'m',f:'win',d:'Windows 인도 영어 남성 음성.',t:['Windows']},
+  // 🇳🇿 🇿🇦
+  {n:'Molly',a:'en-NZ',g:'f',f:'ms',d:'상냥한 뉴질랜드 여성. 호주와 비슷하지만 모음이 독특해요.',t:['추천']},
+  {n:'Mitchell',a:'en-NZ',g:'m',f:'ms',d:'느긋한 뉴질랜드 남성.',t:['추천']},
+  {n:'Leah',a:'en-ZA',g:'f',f:'ms',d:'또렷한 남아공 여성. 영국식에 가까운 독특한 억양.',t:['추천']},
+  {n:'Luke',a:'en-ZA',g:'m',f:'ms',d:'차분한 남아공 남성.',t:['추천']},
+  {n:'Tessa',a:'en-ZA',g:'f',f:'ap',d:'아이폰·맥의 남아공 여성 음성.',t:['아이폰']}
+];
+const FAM_INFO = {
+  ms: {stars:3, where:'PC의 Microsoft Edge 브라우저 · ✨프리미엄 음성'},
+  az: {stars:3, where:'✨프리미엄 음성에서만'},
+  g:  {stars:2, where:'Chrome 브라우저 (PC·안드로이드)'},
+  ap: {stars:2, where:'아이폰·아이패드·맥'},
+  win:{stars:1, where:'Windows PC'}
+};
+function vFamily(v){
+  const n = v.name;
+  if(/Microsoft/i.test(n)) return /natural|online|neural/i.test(n) ? 'ms' : 'win';
+  if(/^Google/i.test(n)) return 'g';
+  return 'ap';
+}
+const vCache = new WeakMap();
+function vInfo(v){ // 사전에서 이 음성의 정보를 찾음
+  if(vCache.has(v)) return vCache.get(v);
+  const fam = vFamily(v), lang = vLang(v), n = v.name;
+  const e = VCAT.find(e => lang.startsWith(e.a.toLowerCase()) && e.f === fam &&
+    (fam === 'g' ? n.toLowerCase() === e.n.toLowerCase() : new RegExp('\\b' + e.n + '(\\b|Multilingual)', 'i').test(n))) || null;
+  vCache.set(v, e); return e;
+}
+function vDisplayName(v){
+  const e = vInfo(v); if(e && e.f !== 'g') return e.n + (/multilingual/i.test(v.name) ? ' (다국어)' : '');
+  return v.name.replace(/^Microsoft\s+/i, '').replace(/\s+Online.*$|\s*\(Natural\).*$|\s+-\s+English.*$/i, '').replace(/Multilingual/i, ' (다국어)').trim() || v.name;
+}
+function vStars(v){
+  const e = vInfo(v); if(e) return FAM_INFO[e.f].stars;
+  if(/natural|neural|premium|enhanced/i.test(v.name)) return 3;
+  return /^Google/i.test(v.name) ? 2 : 1;
+}
 const F_NAMES = 'Aria|Jenny|Michelle|Ana|Emma|Ava|Sara|Nancy|Amber|Ashley|Cora|Elizabeth|Jane|Monica|Sonia|Libby|Maisie|Hollie|Bella|Abbie|Olivia|Natasha|Annette|Carly|Elsie|Freya|Joanne|Kim|Tina|Clara|Emily|Neerja|Ananya|Aashi|Kavya|Zira|Hazel|Susan|Heather|Linda|Catherine|Samantha|Karen|Moira|Tessa|Serena|Fiona|Veena|Victoria|Allison|Kate|Martha|Heera|Leah|Luna|Molly|Rosa|Imani|Ezinne|Yan|Jessa|Nicole|Isabella|Sienna|Shelley|Sandy|Flo|Grandma|Kathy|Ivy|Kendra|Kimberly|Salli|Joanna|Ruth|Amy|Raveena';
 const M_NAMES = 'Guy|Davis|Andrew|Brian|Christopher|Eric|Jacob|Jason|Roger|Steffan|Tony|Brandon|Ryan|Thomas|Alfie|Elliot|Ethan|Noah|Oliver|Oscar|Liam|William|Darren|Duncan|Ken|Neil|Tim|Connor|Prabhat|Aarav|Kunal|Rehaan|Mark|David|George|Richard|James|Ravi|Daniel|Alex|Fred|Arthur|Rishi|Aaron|Gordon|Lee|Mitchell|Luke|Sam|Chilemba|Abeo|Wayne|Eddy|Reed|Rocko|Grandpa|Ralph|Albert|Junior|Joey|Justin|Kevin|Matthew|Russell|Brian|Gregory|Stephen';
 const F_RE = new RegExp('\\b(' + F_NAMES + ')', 'i'), M_RE = new RegExp('\\b(' + M_NAMES + ')', 'i');
@@ -416,6 +568,7 @@ const NOVELTY = /\b(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Je
 let VOICES = [];
 const vLang = v => (v.lang || '').replace('_','-').toLowerCase();
 function vGender(v){
+  const e = vInfo(v); if(e) return e.g === 'f' ? 'female' : 'male';
   const n = v.name;
   if(/female|woman/i.test(n)) return 'female';
   if(/\bmale\b|\bman\b/i.test(n)) return 'male';
@@ -424,7 +577,7 @@ function vGender(v){
   if(/^Google (US|UK) English$/i.test(n)) return 'female';
   return '?';
 }
-const isNatural = v => /natural|neural|premium|enhanced/i.test(v.name);
+const isNatural = v => /natural|neural|premium|enhanced/i.test(v.name) || (vInfo(v) && vInfo(v).f === 'ms');
 function vQuality(v){
   const n = v.name; let q = 0;
   if(/natural/i.test(n)) q += 100;
@@ -433,6 +586,7 @@ function vQuality(v){
   if(/^Google/i.test(n)) q += 35;
   if(/multilingual/i.test(n)) q -= 8;
   if(!v.localService) q += 5;
+  const e = vInfo(v); if(e && e.t.includes('추천')) q += 15; if(e && e.k) q -= 30;
   if(NOVELTY.test(n) && !/natural|online|google/i.test(n)) q -= 120;
   return q;
 }
@@ -451,10 +605,6 @@ function loadVoices(){
   const vs = speechSynthesis.getVoices();
   if(vs.length !== VOICES.length){ VOICES = vs; renderVoiceUI(); }
 }
-if('speechSynthesis' in window){
-  speechSynthesis.onvoiceschanged = loadVoices; loadVoices();
-  [300, 1000, 2500, 5000].forEach(t => setTimeout(loadVoices, t));
-}
 
 function renderVoiceUI(){
   // accent / gender / engine seg
@@ -466,15 +616,9 @@ function renderVoiceUI(){
   const az = S.set.engine === 'azure';
   $('#azBox').classList.toggle('show', az);
   $('#browserVoiceBox').style.display = az ? 'none' : '';
-  // browser voices
+  renderVoiceGallery();
+  renderAzureGallery();
   const list = accentVoices();
-  const sel = $('#voiceSel');
-  sel.innerHTML = `<option value="">자동 선택 (가장 자연스러운 ${S.set.gender==='female'?'여성':'남성'} 음성)</option>` +
-    list.map(v => { const g = vGender(v); return `<option value="${esc(v.voiceURI)}">${g==='female'?'♀':g==='male'?'♂':'·'} ${esc(v.name)}${isNatural(v)?' ★':''}</option>`; }).join('');
-  sel.value = list.some(v => v.voiceURI === S.set.voiceURI) ? S.set.voiceURI : '';
-  // azure voices
-  const azList = [...ACCENTS[S.set.accent].azure[S.set.gender], ...ACCENTS[S.set.accent].azure[S.set.gender==='female'?'male':'female']];
-  $('#azVoice').innerHTML = azList.map(n => `<option ${n===S.set.azureVoice?'selected':''}>${n}</option>`).join('');
   const regs = AZ_REGIONS.some(r => r[0] === S.set.azureRegion) ? AZ_REGIONS : [[S.set.azureRegion, S.set.azureRegion], ...AZ_REGIONS];
   $('#azRegion').innerHTML = regs.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
   $('#azKey').value = S.set.azureKey; $('#azRegion').value = S.set.azureRegion;
@@ -500,10 +644,60 @@ function renderVoiceUI(){
     : (v ? `🔊 ${esc(v.name)}${isNatural(v)?' ★ 자연 음성':''}` : '⚠️ 사용 가능한 영어 음성이 없습니다');
 }
 const AZ_REGIONS = [['koreacentral','한국 중부 (Korea Central)'],['japaneast','일본 동부'],['eastasia','동아시아 (홍콩)'],['southeastasia','동남아시아 (싱가포르)'],['eastus','미국 동부 (East US)'],['eastus2','미국 동부 2'],['westus','미국 서부'],['westus2','미국 서부 2'],['westus3','미국 서부 3'],['centralus','미국 중부'],['canadacentral','캐나다 중부'],['westeurope','서유럽'],['northeurope','북유럽'],['uksouth','영국 남부'],['francecentral','프랑스 중부'],['germanywestcentral','독일 중서부'],['swedencentral','스웨덴 중부'],['australiaeast','호주 동부'],['centralindia','인도 중부']];
+const azId = e => `${e.a}-${e.n}Neural`;
+const azEntries = () => VCAT.filter(e => e.a === S.set.accent && (e.f === 'ms' || e.f === 'az'));
 function pickAzureVoice(){
-  const a = ACCENTS[S.set.accent].azure; const all = [...a.female, ...a.male];
-  if(all.includes(S.set.azureVoice)) return S.set.azureVoice;
-  return a[S.set.gender][0];
+  const all = azEntries();
+  const cur = all.find(e => azId(e) === S.set.azureVoice); if(cur) return azId(cur);
+  const e = all.find(e => e.g === S.set.gender[0] && !e.k) || all[0];
+  return e ? azId(e) : 'en-US-AvaNeural';
+}
+const GLABEL = {female:'♀ 여성', male:'♂ 남성', '?':'· 음성'};
+const starHTML = n => '★'.repeat(n) + '<span style="color:#e2e8f0">' + '★'.repeat(3 - n) + '</span>';
+const tagHTML = t => t.map(x => `<span class="${x === '추천' ? 'hot' : ''}">${esc(x)}</span>`).join('');
+function sampleLine(name){
+  return /^en-GB|^en-IE|^en-ZA|^en-AU|^en-NZ|^en-IN/.test(S.set.accent)
+    ? `Hello, I'm ${name}. Shall we practise some English together?`
+    : `Hi, I'm ${name}. Let's practice speaking English together!`;
+}
+function renderVoiceGallery(){
+  const all = accentVoices();
+  const showAll = $('#allGender').checked;
+  let list = showAll ? all : all.filter(v => { const g = vGender(v); return g === S.set.gender || g === '?'; });
+  if(!list.length) list = all;
+  const auto = pickVoice();
+  const selURI = all.some(v => v.voiceURI === S.set.voiceURI) ? S.set.voiceURI : '';
+  let html = `<div class="vcard${selURI ? '' : ' sel'}" data-uri="">
+      <div class="vtop"><b>🎯 자동 추천</b><span class="stars">${auto ? starHTML(vStars(auto)) : ''}</span></div>
+      <div class="vd">이 기기에서 가장 자연스러운 ${S.set.gender === 'female' ? '여성' : '남성'} 목소리를 자동으로 골라요.${auto ? ` 지금은 <b>${esc(vDisplayName(auto))}</b>` : ''}</div></div>`;
+  html += list.map(v => {
+    const e = vInfo(v), g = vGender(v), fam = e ? e.f : vFamily(v);
+    const d = e ? e.d : fam === 'ms' ? 'Microsoft 신경망 자연 음성.' : fam === 'g' ? 'Google 음성.' : fam === 'win' ? 'Windows 기본 합성 음성 (기계음에 가까움).' : '이 기기에 들어 있는 음성.';
+    const tags = e ? e.t : [];
+    return `<div class="vcard${v.voiceURI === selURI ? ' sel' : ''}" data-uri="${esc(v.voiceURI)}">
+      <div class="vtop"><b>${esc(vDisplayName(v))}</b><span class="vg">${GLABEL[g]}${e && e.k ? ' · 어린이' : ''}</span><span class="stars" title="자연스러움">${starHTML(vStars(v))}</span><button class="vplay" title="미리듣기">▶</button></div>
+      <div class="vd">${esc(d)}</div>${tags.length ? `<div class="vtags">${tagHTML(tags)}</div>` : ''}
+      <div class="vraw">${esc(v.name)}</div></div>`;
+  }).join('');
+  if(!all.length) html += `<div class="empty" style="padding:14px">이 기기에는 ${ACCENTS[S.set.accent].label} 억양 음성이 없어요. 아래 목록을 참고하세요.</div>`;
+  $('#voiceGal').innerHTML = html;
+  // 이 기기에 없는 추천 음성
+  const have = new Set(all.map(v => vInfo(v)).filter(Boolean));
+  const off = VCAT.filter(e => e.a === S.set.accent && e.f !== 'az' && e.f !== 'win' && !have.has(e) && (showAll || e.g === S.set.gender[0]));
+  $('#moreVoices').style.display = off.length ? '' : 'none';
+  $('#moreVoices summary').textContent = `이 기기에 없는 다른 목소리 ${off.length}개 보기 (다른 브라우저·기기에서 사용 가능)`;
+  $('#voiceGalOff').innerHTML = off.map(e => `<div class="vcard off">
+      <div class="vtop"><b>${esc(e.n)}</b><span class="vg">${GLABEL[e.g === 'f' ? 'female' : 'male']}${e.k ? ' · 어린이' : ''}</span><span class="stars">${starHTML(FAM_INFO[e.f].stars)}</span></div>
+      <div class="vd">${esc(e.d)}</div><div class="vtags">${tagHTML(e.t)}</div>
+      <div class="vwhere">📍 ${FAM_INFO[e.f].where}에서 쓸 수 있어요</div></div>`).join('');
+}
+function renderAzureGallery(){
+  const showAll = $('#allGenderAz').checked;
+  const cur = pickAzureVoice();
+  const list = azEntries().filter(e => showAll || e.g === S.set.gender[0]);
+  $('#azGal').innerHTML = list.map(e => `<div class="vcard${azId(e) === cur ? ' sel' : ''}" data-az="${azId(e)}">
+      <div class="vtop"><b>${esc(e.n)}</b><span class="vg">${GLABEL[e.g === 'f' ? 'female' : 'male']}${e.k ? ' · 어린이' : ''}</span><span class="stars">${starHTML(3)}</span><button class="vplay" title="미리듣기">▶</button></div>
+      <div class="vd">${esc(e.d)}</div><div class="vtags">${tagHTML(e.t)}</div></div>`).join('');
 }
 
 /* ============================== TTS ============================== */
@@ -520,8 +714,8 @@ function stopSpeech(){
 }
 const azCache = new Map();
 const escXml = s => s.replace(/[<>&'"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[c]));
-async function azureTTS(text, rate){
-  const voice = pickAzureVoice();
+async function azureTTS(text, rate, voiceId){
+  const voice = voiceId || pickAzureVoice();
   const key = voice + '|' + rate + '|' + text;
   if(azCache.has(key)) return azCache.get(key);
   const pct = Math.round((rate - 1) * 100);
@@ -550,7 +744,7 @@ function speak(text, opt = {}){
     const browserSpeak = () => {
       if(!('speechSynthesis' in window)){ toast('이 브라우저는 음성 합성을 지원하지 않습니다', 'err'); return done('error'); }
       const u = new SpeechSynthesisUtterance(text);
-      const v = pickVoice();
+      const v = opt.voiceObj || pickVoice();
       if(v){ u.voice = v; u.lang = v.lang; } else u.lang = S.set.accent;
       u.rate = rate; u.pitch = 1;
       if(hl) u.onboundary = e => { if(e.name === 'word' || !e.name) hlChar(e.charIndex); };
@@ -565,8 +759,9 @@ function speak(text, opt = {}){
         }
       }, 60);
     };
-    if(S.set.engine === 'azure' && S.set.azureKey.trim()){
-      azureTTS(text, rate).then(url => {
+    const useAz = opt.engine ? opt.engine === 'azure' : S.set.engine === 'azure';
+    if(useAz && S.set.azureKey.trim()){
+      azureTTS(text, rate, opt.azVoice).then(url => {
         if(pendingResolve !== resolve) return;
         audioEl.src = url;
         audioEl.ontimeupdate = hl ? () => { if(audioEl.duration) hlChar(Math.floor(audioEl.currentTime / audioEl.duration * text.length)); } : null;
@@ -1404,8 +1599,26 @@ window.addEventListener('drop', e => { e.preventDefault(); if(e.dataTransfer.fil
 $('#segAccent').onclick = e => { const b = e.target.closest('button'); if(!b) return; S.set.accent = b.dataset.v; S.set.voiceURI = ''; S.set.azureVoice = ''; saveSettings(); renderVoiceUI(); };
 $('#segGender').onclick = e => { const b = e.target.closest('button'); if(!b) return; S.set.gender = b.dataset.v; S.set.voiceURI = ''; S.set.azureVoice = ''; saveSettings(); renderVoiceUI(); };
 $('#segEngine').onclick = e => { const b = e.target.closest('button'); if(!b) return; S.set.engine = b.dataset.v; saveSettings(); renderVoiceUI(); };
-$('#voiceSel').onchange = e => { S.set.voiceURI = e.target.value; saveSettings(); renderVoiceUI(); };
-$('#azVoice').onchange = e => { S.set.azureVoice = e.target.value; saveSettings(); renderVoiceUI(); };
+$('#voiceGal').onclick = e => {
+  const c = e.target.closest('.vcard'); if(!c) return;
+  const uri = c.dataset.uri;
+  const v = uri ? VOICES.find(x => x.voiceURI === uri) : pickVoice();
+  if(e.target.closest('.vplay')){ stopAll(); if(v) speak(sampleLine(vDisplayName(v).replace(/ \(.*\)$/, '')), {voiceObj: v, engine: 'browser', highlight: false}); return; }
+  S.set.voiceURI = uri; saveSettings(); renderVoiceUI();
+  stopAll(); const nv = pickVoice(); if(nv) speak(sampleLine(vDisplayName(nv).replace(/ \(.*\)$/, '')), {engine: 'browser', highlight: false});
+};
+$('#azGal').onclick = e => {
+  const c = e.target.closest('.vcard'); if(!c) return;
+  const id = c.dataset.az, name = id.replace(/^en-\w\w-|Neural$/g, '');
+  const play = () => {
+    if(!(S.set.azureKey && S.set.azureOk)){ toast('키를 연결하고 [연결 테스트]에 성공하면 미리듣기가 됩니다'); return; }
+    stopAll(); speak(sampleLine(name), {engine: 'azure', azVoice: id, highlight: false});
+  };
+  if(e.target.closest('.vplay')) return play();
+  S.set.azureVoice = id; saveSettings(); renderVoiceUI(); play();
+};
+$('#allGender').onchange = () => renderVoiceGallery();
+$('#allGenderAz').onchange = () => renderAzureGallery();
 $('#azKey').onchange = e => { S.set.azureKey = e.target.value.trim(); S.set.azureOk = false; saveSettings(); renderVoiceUI(); $('#azMsg').textContent = ''; };
 $('#azShow').onclick = () => { const k = $('#azKey'); k.type = k.type === 'password' ? 'text' : 'password'; };
 $('#azForget').onclick = e => { e.preventDefault(); S.set.azureKey = ''; S.set.azureOk = false; saveSettings(); azCache.clear(); renderVoiceUI(); $('#azMsg').textContent = '키를 지웠습니다.'; };
@@ -1467,6 +1680,10 @@ Speaking out loud is the fastest way to build that balance. Listen carefully to 
 
 Would you like a cup of tea before we start? I'd love to hear about your weekend. It's going to be a beautiful day, so let's make the most of it!`;
 renderVoiceUI();
+if('speechSynthesis' in window){
+  speechSynthesis.onvoiceschanged = loadVoices; loadVoices();
+  [300, 1000, 2500, 5000].forEach(t => setTimeout(loadVoices, t));
+}
 const saved = LS.get('esc.doc', null);
 const savedText = saved && (histText(saved.key) || saved.text); // 이전 버전은 esc.doc에 원문을 저장했음
 if(savedText){ $('#src').value = savedText; if(!loadText(savedText, saved.title, true)) renderAll(); }
