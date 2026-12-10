@@ -10,6 +10,9 @@
 :root{--bg:#f3f5fa;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--pri:#2563eb;--pri2:#1e40af;--ok:#16a34a;--warn:#eab308;--bad:#dc2626;--new:#94a3b8;--soft:#eef2ff}
 *{box-sizing:border-box}
 html,body{margin:0}
+html,body{overflow-anchor:none} /* 문장이 바뀔 때 페이지가 밀리지 않도록 */
+#curText{min-height:4.65em}
+.nb>span:last-child{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 body{font-family:"Pretendard","Segoe UI","Malgun Gothic",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5}
 button,select,input,textarea{font:inherit;color:inherit}
 header{display:flex;align-items:center;gap:14px;padding:12px 22px;background:#0f172a;color:#fff}
@@ -128,6 +131,28 @@ details ol{padding-left:18px;margin:8px 0 0;font-size:12.5px;color:#334155}
 #toast.show{opacity:1;transform:translateX(-50%)}
 #toast.err{background:#b91c1c}
 .empty{color:var(--mut);text-align:center;padding:30px 10px}
+.limit{font-size:11.5px;color:var(--mut);margin-top:4px}
+.count{font-size:11.5px;color:var(--mut);text-align:right;margin-top:-8px}
+.count.over{color:var(--bad);font-weight:700}
+.hist{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.hitem{display:flex;gap:8px;align-items:center;padding:9px 10px;border-bottom:1px solid #f1f5f9}
+.hitem.cur{background:var(--soft)}
+.hitem .hb{flex:1;min-width:0;cursor:pointer}
+.hitem .ht{font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hitem .hm{font-size:11.5px;color:var(--mut)}
+.hitem .hbar{height:4px;background:#e2e8f0;border-radius:9px;margin-top:4px;overflow:hidden}
+.hitem .hbar>div{height:100%;background:var(--ok)}
+.hitem .hdel{border:0;background:none;cursor:pointer;color:#94a3b8;padding:6px;border-radius:8px;font-size:12px;white-space:nowrap}
+.hitem .hdel:hover{background:#fee2e2;color:var(--bad)}
+.hitem .hdel.armed{background:var(--bad);color:#fff}
+.note{font-size:11.5px;color:var(--mut);margin-top:6px}
+.small{font-size:12px;color:var(--mut);margin-top:6px}
+.steps{padding-left:20px;margin:8px 0;font-size:12.8px;color:#334155}
+.steps li+li{margin-top:8px}
+.steps a{color:var(--pri2);font-weight:700}
+.azst{border-radius:10px;padding:8px 10px;font-size:12.8px;font-weight:700;margin-bottom:8px}
+.azst.ok{background:#dcfce7;color:#166534}.azst.no{background:#fef3c7;color:#92400e}
+#azMsg{font-size:12.5px;margin-top:6px;min-height:1em}
 @media(max-width:600px){
   header{padding:10px 14px;flex-wrap:wrap;gap:4px}header .grow{display:none}#voiceInfo{text-align:left;font-size:12px}
   .app{padding:10px;gap:10px}.panel{padding:12px;border-radius:14px}
@@ -162,9 +187,11 @@ details ol{padding-left:18px;margin:8px 0 0;font-size:12.5px;color:#334155}
       <div class="drop" id="drop">
         <b>📄 파일을 끌어놓거나 클릭</b>
         TXT · DOCX · PPTX(슬라이드) · HWP · HWPX · PDF · SRT
+        <div class="limit">파일 1개당 최대 30MB · 텍스트 최대 30만 자 (A4 약 100쪽)</div>
         <input type="file" id="file" hidden multiple accept=".txt,.md,.docx,.pptx,.ppsx,.potx,.hwp,.hwpx,.pdf,.srt,.vtt,.htm,.html">
       </div>
       <textarea id="src" placeholder="여기에 영어 원문을 붙여넣으세요…"></textarea>
+      <div class="count" id="srcCount"></div>
       <div class="row">
         <button class="btn pri" id="btnSplit">문장으로 나누기</button>
         <button class="btn" id="btnReadAllTop" title="불러온 문서 전체를 이어서 읽기">📖 전체 읽기</button>
@@ -172,6 +199,12 @@ details ol{padding-left:18px;margin:8px 0 0;font-size:12.5px;color:#334155}
         <button class="btn" id="btnClear">지우기</button>
       </div>
       <div class="doc-title" id="docTitle"></div>
+    </section>
+
+    <section class="panel">
+      <h2>📚 히스토리 · 내가 연습한 문서</h2>
+      <div class="hist" id="hist"><div class="empty">아직 기록이 없습니다</div></div>
+      <div class="note">이 기기·브라우저에만 저장됩니다 (최근 40개). 저장 공간이 부족하면 오래된 기록부터 정리됩니다.</div>
     </section>
 
     <section class="panel">
@@ -250,11 +283,12 @@ details ol{padding-left:18px;margin:8px 0 0;font-size:12.5px;color:#334155}
         </div>
       </div>
       <div class="field">
-        <label class="f">음성 엔진</label>
+        <label class="f">음성 종류</label>
         <div class="seg" id="segEngine">
-          <button data-v="browser">브라우저 내장 (무료)</button>
-          <button data-v="azure">Azure Neural (API 키)</button>
+          <button data-v="browser">🔈 기본 음성</button>
+          <button data-v="azure">✨ 프리미엄 AI 음성</button>
         </div>
+        <div class="small" id="engineDesc"></div>
       </div>
       <div class="field" id="browserVoiceBox">
         <label class="f">세부 음성 선택 <span style="font-weight:400">(★ = 신경망 자연 음성)</span></label>
@@ -262,13 +296,26 @@ details ol{padding-left:18px;margin:8px 0 0;font-size:12.5px;color:#334155}
         <div id="voiceTip"></div>
       </div>
       <div class="az" id="azBox">
-        <label class="f">Azure Speech 키</label>
-        <input type="password" id="azKey" placeholder="Azure Speech 리소스 키" autocomplete="off">
-        <label class="f" style="margin-top:8px">지역 (Region)</label>
-        <input type="text" id="azRegion" placeholder="예: koreacentral, eastus">
-        <label class="f" style="margin-top:8px">Azure 음성</label>
+        <div class="azst no" id="azStatus"></div>
+        <details id="azGuide">
+          <summary>🔑 프리미엄 음성 연결 방법 (처음 한 번, 약 10분)</summary>
+          <div class="tip blue"><b>'API 키'가 뭔가요?</b><br>Microsoft의 AI 음성 서비스를 <b>내 계정으로 쓰기 위한 개인 비밀번호</b>예요. 이 앱이 키를 보여 주면 Microsoft가 문장을 원어민 음성으로 만들어 보내 줍니다. 매달 약 50만 글자까지는 무료(Free F0)라 요금이 나오지 않아요.</div>
+          <ol class="steps">
+            <li><b>Microsoft Azure 가입</b><br><a href="https://azure.microsoft.com/ko-kr/pricing/purchase-options/azure-account" target="_blank" rel="noopener">Azure 무료 계정 만들기 ↗</a><br>Microsoft 계정(Outlook·Hotmail 등)으로 가입합니다. 본인 확인용 카드 등록을 요구하지만, 무료 단계에서는 청구되지 않습니다.</li>
+            <li><b>음성(Speech) 서비스 만들기</b><br><a href="https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices" target="_blank" rel="noopener">Speech 서비스 만들기 화면 열기 ↗</a><br>· 리소스 그룹: <b>새로 만들기</b> → 아무 이름<br>· 지역: <b>Korea Central</b><br>· 이름: 아무 이름 (예: my-speech-2026)<br>· 가격 책정 계층: <b>Free F0</b><br>→ <b>검토 + 만들기</b> → <b>만들기</b></li>
+            <li><b>키 복사하기</b><br>완료되면 <b>리소스로 이동</b> → 왼쪽 메뉴 <b>키 및 엔드포인트</b> → <b>키 1</b> 옆 복사 버튼. 같은 화면의 <b>위치/지역</b>도 확인하세요.</li>
+            <li><b>아래에 붙여넣고 [연결 테스트]</b> — 인사말이 들리면 끝!</li>
+          </ol>
+        </details>
+        <label class="f" style="margin-top:10px">음성 키 (키 1)</label>
+        <div class="row" style="flex-wrap:nowrap"><input type="password" id="azKey" placeholder="여기에 키를 붙여넣으세요" autocomplete="off" style="flex:1"><button class="btn" id="azShow" title="키 보기/숨기기">👁</button></div>
+        <label class="f" style="margin-top:8px">지역 (키를 만든 곳)</label>
+        <select id="azRegion"></select>
+        <button class="btn pri" id="azTest" style="width:100%;margin-top:10px">🔌 연결 테스트</button>
+        <div id="azMsg"></div>
+        <label class="f" style="margin-top:8px">프리미엄 음성 선택</label>
         <select id="azVoice"></select>
-        <div class="tip blue">키는 이 브라우저(localStorage)에만 저장되고, Microsoft Azure로만 전송됩니다. 월 50만 자 무료 티어가 있습니다.</div>
+        <div class="small">🔒 키는 이 기기의 브라우저에만 저장되고 Microsoft로만 전송됩니다. 키는 비밀번호처럼 다른 사람에게 알려주지 마세요. · <a href="#" id="azForget">키 지우기</a></div>
       </div>
       <div class="field">
         <button class="btn" id="btnPreview" style="width:100%">🔊 음성 미리듣기</button>
@@ -305,7 +352,8 @@ details ol{padding-left:18px;margin:8px 0 0;font-size:12.5px;color:#334155}
           <li><b>📖 전체 읽기</b>: 올린 파일이나 붙인 텍스트 전체를 처음부터 끝까지 한 번에 이어서 읽어 줍니다. 읽는 문장이 화면에 따라 표시됩니다.</li>
           <li><b>🎧 쉐도잉 자동 연습</b>: 듣기 → 따라 말하기 → 채점 → 다음 문장이 자동으로 이어집니다.</li>
           <li>Microsoft <b>Edge</b>로 열면 가장 자연스러운 Natural 원어민 음성(무료)을 쓸 수 있어요.</li>
-          <li>연습 기록은 이 브라우저에 자동 저장됩니다.</li>
+          <li>불러온 문서와 연습 기록은 <b>📚 히스토리</b>에 자동 저장되어 언제든 다시 열 수 있어요 (이 기기·브라우저에만 저장).</li>
+          <li>파일 1개당 최대 30MB, 텍스트는 최대 30만 자(A4 약 100쪽)까지 불러올 수 있어요.</li>
         </ol>
       </details>
     </section>
@@ -320,9 +368,20 @@ details ol{padding-left:18px;margin:8px 0 0;font-size:12.5px;color:#334155}
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 브라우저 저장소 (사용할 수 없는 환경이면 이번 접속 동안만 메모리에 보관)
+const STORE = (() => {
+  let ls = null; try{ ls = window.localStorage; const t = '__esc'; ls.setItem(t, '1'); ls.removeItem(t); }catch{ ls = null; }
+  const mem = new Map();
+  return {
+    persistent: !!ls,
+    get: k => ls ? ls.getItem(k) : (mem.has(k) ? mem.get(k) : null),
+    set: (k, v) => { if(ls) ls.setItem(k, v); else mem.set(k, String(v)); }, // 용량 초과 시 예외 발생
+    remove: k => { try{ ls ? ls.removeItem(k) : mem.delete(k); }catch{} }
+  };
+})();
 const LS = {
-  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
-  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} }
+  get(k, d){ try{ const v = STORE.get(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
+  set(k, v){ try{ STORE.set(k, JSON.stringify(v)); }catch{} }
 };
 const IN_APP = (() => { try{ return !!(window.claude && typeof window.claude.use === 'function'); }catch{ return false; } })(); // Claude 공유 링크 안에서 실행 중인지
 function hash(s){ let h = 0x811c9dc5; for(let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h>>>0).toString(16); }
@@ -331,7 +390,7 @@ function toast(msg, type){ const t=$('#toast'); t.textContent=msg; t.className='
 
 /* ============================== 상태 ============================== */
 const DEFAULTS = {accent:'en-US', gender:'female', voiceURI:'', rate:1, engine:'browser', azureKey:'', azureRegion:'koreacentral', azureVoice:'',
-  repeat:1, gap:1.5, passScore:85, retry:true, englishOnly:true, slideNotes:true};
+  repeat:1, gap:1.5, passScore:85, retry:true, englishOnly:true, slideNotes:true, azureOk:false};
 const S = {
   set: Object.assign({}, DEFAULTS, LS.get('esc.settings', {})),
   sentences: [], idx: 0, results: {}, docKey: '', title: '', recUrls: {}, curTokens: [],
@@ -416,7 +475,16 @@ function renderVoiceUI(){
   // azure voices
   const azList = [...ACCENTS[S.set.accent].azure[S.set.gender], ...ACCENTS[S.set.accent].azure[S.set.gender==='female'?'male':'female']];
   $('#azVoice').innerHTML = azList.map(n => `<option ${n===S.set.azureVoice?'selected':''}>${n}</option>`).join('');
+  const regs = AZ_REGIONS.some(r => r[0] === S.set.azureRegion) ? AZ_REGIONS : [[S.set.azureRegion, S.set.azureRegion], ...AZ_REGIONS];
+  $('#azRegion').innerHTML = regs.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
   $('#azKey').value = S.set.azureKey; $('#azRegion').value = S.set.azureRegion;
+  const connected = !!S.set.azureKey && S.set.azureOk;
+  $('#azStatus').className = 'azst ' + (connected ? 'ok' : 'no');
+  $('#azStatus').textContent = connected ? '✅ 프리미엄 음성 연결됨' : (S.set.azureKey ? '⚠️ 키가 입력됐어요. [연결 테스트]를 눌러 확인하세요' : '⚠️ 아직 연결되지 않았어요 — 아래 방법을 따라 키를 넣어 주세요 (연결 전에는 기본 음성으로 읽어요)');
+  if(!connected) $('#azGuide').open = true;
+  $('#engineDesc').textContent = az
+    ? 'Microsoft의 최신 AI 음성을 PC·핸드폰 어디서나 똑같이 들을 수 있어요. 처음 한 번 키 연결이 필요합니다.'
+    : '기기에 들어 있는 음성을 바로 사용해요. 설정이 필요 없습니다. (PC에서 Edge로 열면 가장 자연스러운 음성이 나와요)';
   // tips + header
   const v = pickVoice();
   let tip = '';
@@ -428,9 +496,10 @@ function renderVoiceUI(){
   }
   $('#voiceTip').innerHTML = tip;
   $('#voiceInfo').innerHTML = az
-    ? (S.set.azureKey ? `🔊 Azure · ${esc(pickAzureVoice())}` : '⚠️ Azure 키를 입력하세요 (미입력 시 브라우저 음성 사용)')
+    ? (S.set.azureKey ? `✨ 프리미엄 음성 · ${esc(pickAzureVoice().replace(/^en-\w\w-|Neural$/g, ''))}` : '✨ 프리미엄 음성 연결 전 — 지금은 기본 음성으로 읽어요')
     : (v ? `🔊 ${esc(v.name)}${isNatural(v)?' ★ 자연 음성':''}` : '⚠️ 사용 가능한 영어 음성이 없습니다');
 }
+const AZ_REGIONS = [['koreacentral','한국 중부 (Korea Central)'],['japaneast','일본 동부'],['eastasia','동아시아 (홍콩)'],['southeastasia','동남아시아 (싱가포르)'],['eastus','미국 동부 (East US)'],['eastus2','미국 동부 2'],['westus','미국 서부'],['westus2','미국 서부 2'],['westus3','미국 서부 3'],['centralus','미국 중부'],['canadacentral','캐나다 중부'],['westeurope','서유럽'],['northeurope','북유럽'],['uksouth','영국 남부'],['francecentral','프랑스 중부'],['germanywestcentral','독일 중서부'],['swedencentral','스웨덴 중부'],['australiaeast','호주 동부'],['centralindia','인도 중부']];
 function pickAzureVoice(){
   const a = ACCENTS[S.set.accent].azure; const all = [...a.female, ...a.male];
   if(all.includes(S.set.azureVoice)) return S.set.azureVoice;
@@ -1026,16 +1095,70 @@ function textToSentences(text, englishOnly){
 }
 
 /* ============================== 문서 로드 ============================== */
+const MAX_CHARS = 300000, MAX_FILE_MB = 30, HIST_MAX = 40;
+function limitText(t){
+  if(t.length <= MAX_CHARS) return t;
+  toast(`텍스트가 너무 길어 앞부분 ${MAX_CHARS.toLocaleString()}자만 불러왔습니다 (전체 ${t.length.toLocaleString()}자)`, 'err');
+  return t.slice(0, MAX_CHARS);
+}
+function updateCount(){
+  const n = $('#src').value.length, el = $('#srcCount');
+  el.textContent = `${n.toLocaleString()} / ${MAX_CHARS.toLocaleString()}자`;
+  el.classList.toggle('over', n > MAX_CHARS);
+}
+const histList = () => { const h = LS.get('esc.history', []); return Array.isArray(h) ? h : []; };
+function histText(key){ try{ return STORE.get('esc.h.' + key); }catch{ return null; } }
+function saveHistory(key, title, text, n){
+  let h = histList().filter(x => x.key !== key);
+  h.unshift({key, title, n, chars: text.length, date: Date.now()});
+  for(const old of h.splice(HIST_MAX)){ STORE.remove('esc.h.' + old.key); }
+  for(;;){
+    try{ STORE.set('esc.h.' + key, text); STORE.set('esc.history', JSON.stringify(h)); break; }
+    catch(e){
+      if(h.length <= 1){ toast('기기 저장 공간이 부족해 이 문서는 히스토리에 저장하지 못했습니다', 'err'); try{ STORE.set('esc.history', JSON.stringify(h.filter(x => x.key !== key))); }catch{} break; }
+      const old = h.pop(); STORE.remove('esc.h.' + old.key);
+    }
+  }
+  renderHistory();
+}
+function deleteHistory(key){
+  LS.set('esc.history', histList().filter(x => x.key !== key));
+  STORE.remove('esc.h.' + key); STORE.remove(key);
+  renderHistory();
+}
+function openHistory(key){
+  const t = histText(key); const it = histList().find(x => x.key === key);
+  if(!t){ toast('이 기록의 원문이 남아 있지 않습니다', 'err'); return; }
+  $('#src').value = t; updateCount();
+  loadText(t, it ? it.title : '이전 문서');
+  if(innerWidth <= 1180) $('main').scrollIntoView({behavior: 'smooth'});
+}
+function renderHistory(){
+  const H = $('#hist'), h = histList();
+  if(!h.length){ H.innerHTML = '<div class="empty">아직 기록이 없습니다</div>'; return; }
+  H.innerHTML = h.map(x => {
+    const r = LS.get(x.key, {}); let tried = 0, pass = 0;
+    for(const k in r){ if(r[k] && r[k].tries){ tried++; if(r[k].best >= S.set.passScore) pass++; } }
+    const d = new Date(x.date).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+    const pct = x.n ? Math.round(pass / x.n * 100) : 0;
+    return `<div class="hitem${x.key === S.docKey ? ' cur' : ''}" data-k="${esc(x.key)}">
+      <div class="hb" title="눌러서 다시 열기"><div class="ht">${esc(x.title)}</div>
+      <div class="hm">${d} · ${x.n}문장 · ${(x.chars || 0).toLocaleString()}자 · 연습 ${tried} · 통과 ${pass}</div>
+      <div class="hbar"><div style="width:${pct}%"></div></div></div>
+      <button class="hdel" title="기록 삭제">🗑</button></div>`;
+  }).join('');
+}
 function loadText(text, title, silent){
   const sents = textToSentences(text, S.set.englishOnly);
   if(!sents.length){ if(!silent) toast('영어 문장을 찾지 못했습니다', 'err'); return false; }
   stopAll();
-  S.sentences = sents; S.title = title || '직접 입력한 텍스트';
+  S.sentences = sents; S.title = title || '직접 입력한 텍스트'; S.text = text;
   S.docKey = 'esc.r.' + hash(sents.join('\n'));
   S.results = LS.get(S.docKey, {}); S.recUrls = {};
   const d = LS.get('esc.doc', null);
   S.idx = d && d.key === S.docKey ? Math.min(d.idx || 0, sents.length - 1) : 0;
-  LS.set('esc.doc', {key: S.docKey, text, title: S.title, idx: S.idx});
+  LS.set('esc.doc', {key: S.docKey, title: S.title, idx: S.idx});
+  saveHistory(S.docKey, S.title, text, sents.length);
   $('#docTitle').textContent = `📘 ${S.title} · ${sents.length}문장`;
   renderAll();
   if(!silent) toast(`${sents.length}개 문장으로 나눴습니다`);
@@ -1045,13 +1168,14 @@ async function handleFiles(files){
   if(!files || !files.length) return;
   const texts = [], names = [];
   for(const f of files){
+    if(f.size > MAX_FILE_MB * 1024 * 1024){ toast(`${f.name}: 파일이 너무 큽니다 (${(f.size / 1048576).toFixed(1)}MB, 최대 ${MAX_FILE_MB}MB)`, 'err'); continue; }
     toast(`📄 ${f.name} 읽는 중…`);
     try{ const t = await readAnyFile(f); texts.push(t); names.push(f.name); }
     catch(e){ console.error(e); toast(`${f.name}: ${e.message}`, 'err'); }
   }
   if(!texts.length) return;
-  const all = texts.join('\n\n');
-  $('#src').value = all;
+  const all = limitText(texts.join('\n\n'));
+  $('#src').value = all; updateCount();
   loadText(all, names.join(', '));
 }
 
@@ -1122,7 +1246,11 @@ function renderList(){
     items.push(`<div class="item${i === S.idx ? ' cur' : ''}" data-i="${i}">${signHTML(st, 'xs')}<span class="no">${i + 1}</span><span class="tx">${esc(s)}</span><span class="sc">${r && r.tries ? r.best : ''}</span></div>`);
   });
   L.innerHTML = items.join('') || '<div class="empty">해당하는 문장이 없습니다</div>';
-  const c = L.querySelector('.item.cur'); if(c) c.scrollIntoView({block: 'nearest'});
+  // 목록 안에서만 스크롤 (페이지 전체가 밀리지 않도록)
+  const c = L.querySelector('.item.cur');
+  if(c){ const lr = L.getBoundingClientRect(), cr = c.getBoundingClientRect();
+    if(cr.top < lr.top) L.scrollTop += cr.top - lr.top - 4;
+    else if(cr.bottom > lr.bottom) L.scrollTop += cr.bottom - lr.bottom + 4; }
 }
 function renderBoard(){
   const cnt = {pass: 0, caution: 0, retry: 0, new: 0}; let sum = 0, k = 0;
@@ -1228,9 +1356,26 @@ $('#curText').onclick = e => { const w = e.target.closest('.w'); if(w){ stopAll(
 $('#result').onclick = e => { const c = e.target.closest('.chip'); if(c){ stopAll(); speak(c.dataset.word, {rate: 0.7, highlight: false}); } };
 $('#list').onclick = e => { const it = e.target.closest('.item'); if(it) go(+it.dataset.i); };
 $('#board').onclick = e => { const c = e.target.closest('.cell'); if(!c) return; S.filter = S.filter === c.dataset.f ? 'all' : c.dataset.f; renderBoard(); renderList(); };
-$('#btnSplit').onclick = () => { const t = $('#src').value.trim(); if(!t) return toast('텍스트를 입력하세요', 'err'); loadText(t, S.title && $('#src').value === (LS.get('esc.doc', {}) || {}).text ? S.title : '직접 입력한 텍스트'); };
-$('#btnClear').onclick = () => { $('#src').value = ''; $('#src').focus(); };
-$('#btnSample').onclick = () => { $('#src').value = SAMPLE; loadText(SAMPLE, '예시 지문'); };
+$('#btnSplit').onclick = () => {
+  let t = $('#src').value.trim(); if(!t) return toast('텍스트를 입력하세요', 'err');
+  if(t.length > MAX_CHARS){ t = limitText(t); $('#src').value = t; updateCount(); }
+  const same = S.text && t === S.text.trim();
+  loadText(t, same ? S.title : '✍️ ' + t.replace(/\s+/g, ' ').slice(0, 40) + (t.length > 40 ? '…' : ''));
+};
+$('#src').addEventListener('input', updateCount);
+$('#hist').onclick = e => {
+  const it = e.target.closest('.hitem'); if(!it) return;
+  const del = e.target.closest('.hdel');
+  if(del){
+    if(del.classList.contains('armed')){ deleteHistory(it.dataset.k); return; }
+    del.classList.add('armed'); del.textContent = '삭제?';
+    setTimeout(() => { if(del.isConnected){ del.classList.remove('armed'); del.textContent = '🗑'; } }, 3000);
+    return;
+  }
+  if(e.target.closest('.hb')) openHistory(it.dataset.k);
+};
+$('#btnClear').onclick = () => { $('#src').value = ''; updateCount(); $('#src').focus(); };
+$('#btnSample').onclick = () => { $('#src').value = SAMPLE; updateCount(); loadText(SAMPLE, '예시 지문'); };
 $('#btnCsv').onclick = e => {
   e.preventDefault(); if(!S.sentences.length) return;
   const q = v => '"' + String(v).replace(/"/g, '""') + '"';
@@ -1261,8 +1406,31 @@ $('#segGender').onclick = e => { const b = e.target.closest('button'); if(!b) re
 $('#segEngine').onclick = e => { const b = e.target.closest('button'); if(!b) return; S.set.engine = b.dataset.v; saveSettings(); renderVoiceUI(); };
 $('#voiceSel').onchange = e => { S.set.voiceURI = e.target.value; saveSettings(); renderVoiceUI(); };
 $('#azVoice').onchange = e => { S.set.azureVoice = e.target.value; saveSettings(); renderVoiceUI(); };
-$('#azKey').onchange = e => { S.set.azureKey = e.target.value.trim(); saveSettings(); renderVoiceUI(); };
-$('#azRegion').onchange = e => { S.set.azureRegion = e.target.value.trim(); saveSettings(); renderVoiceUI(); };
+$('#azKey').onchange = e => { S.set.azureKey = e.target.value.trim(); S.set.azureOk = false; saveSettings(); renderVoiceUI(); $('#azMsg').textContent = ''; };
+$('#azShow').onclick = () => { const k = $('#azKey'); k.type = k.type === 'password' ? 'text' : 'password'; };
+$('#azForget').onclick = e => { e.preventDefault(); S.set.azureKey = ''; S.set.azureOk = false; saveSettings(); azCache.clear(); renderVoiceUI(); $('#azMsg').textContent = '키를 지웠습니다.'; };
+$('#azTest').onclick = async () => {
+  S.set.azureKey = $('#azKey').value.trim(); S.set.azureRegion = $('#azRegion').value; saveSettings();
+  const m = $('#azMsg');
+  if(!S.set.azureKey){ m.style.color = 'var(--bad)'; m.textContent = '먼저 키를 붙여넣어 주세요.'; return; }
+  m.style.color = 'var(--mut)'; m.textContent = '연결하는 중…';
+  stopAll();
+  try{
+    const url = await azureTTS(S.set.accent === 'en-GB' ? 'Hello! Your premium voice is ready. Shall we practise?' : "Hello! Your premium voice is ready. Let's practice!", S.set.rate);
+    S.set.azureOk = true; saveSettings(); renderVoiceUI();
+    m.style.color = 'var(--ok)'; m.textContent = '✅ 연결 성공! 이제 프리미엄 음성으로 읽어 드려요.';
+    audioEl.src = url; audioEl.play().catch(() => {});
+  }catch(e){
+    S.set.azureOk = false; saveSettings(); renderVoiceUI();
+    m.style.color = 'var(--bad)';
+    const msg = String(e.message || e);
+    m.textContent = /401|403/.test(msg) ? '❌ 키 또는 지역이 맞지 않아요. 키 1을 다시 복사하고, 키를 만든 지역을 선택했는지 확인하세요.'
+      : /429/.test(msg) ? '❌ 요청이 너무 많거나 무료 한도를 넘었어요. 잠시 후 다시 시도하세요.'
+      : /HTTP/.test(msg) ? '❌ 연결 실패 (' + msg + ')'
+      : '❌ 인터넷 연결 또는 지역 설정을 확인해 주세요. (' + msg + ')';
+  }
+};
+$('#azRegion').onchange = e => { S.set.azureRegion = e.target.value; S.set.azureOk = false; saveSettings(); azCache.clear(); renderVoiceUI(); };
 $('#btnPreview').onclick = () => { stopAll(); speak(S.set.accent === 'en-GB' ? "Hello! Shall we practise some English together? Let's have a go." : "Hi there! Let's practice speaking English together. You're doing great!", {highlight: false}); };
 function bindRange(id, key, fmt, parse){
   const el = $('#' + id), out = $('#' + {rate: 'rateVal', repeat: 'repVal', gap: 'gapVal', pass: 'passVal'}[id]);
@@ -1300,8 +1468,10 @@ Speaking out loud is the fastest way to build that balance. Listen carefully to 
 Would you like a cup of tea before we start? I'd love to hear about your weekend. It's going to be a beautiful day, so let's make the most of it!`;
 renderVoiceUI();
 const saved = LS.get('esc.doc', null);
-if(saved && saved.text){ $('#src').value = saved.text; if(!loadText(saved.text, saved.title, true)) renderAll(); }
+const savedText = saved && (histText(saved.key) || saved.text); // 이전 버전은 esc.doc에 원문을 저장했음
+if(savedText){ $('#src').value = savedText; if(!loadText(savedText, saved.title, true)) renderAll(); }
 else { $('#src').value = SAMPLE; loadText(SAMPLE, '예시 지문', true); }
+updateCount(); renderHistory();
 if(!SR && !IN_APP) setTimeout(() => toast('이 브라우저는 음성 인식(발음 체크)을 지원하지 않습니다. Chrome 또는 Edge를 사용하세요.', 'err'), 800);
 </script>
 </body>
