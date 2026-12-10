@@ -702,6 +702,25 @@ function renderAzureGallery(){
 
 /* ============================== TTS ============================== */
 const audioEl = new Audio();
+/* 모노 재생: 노트북 마이크(좌우 2개)로 녹음한 소리는 좌우 채널 사이에 시차가 있어
+   헤드폰에서 어긋나게 들림 → 왼쪽 채널 하나만 꺼내 양쪽 스피커에 똑같이 보냄 */
+let actx = null;
+function audioCtx(){
+  if(!actx){ try{ actx = new (window.AudioContext || window.webkitAudioContext)(); }catch{ actx = null; } }
+  if(actx && actx.state === 'suspended') actx.resume().catch(() => {});
+  return actx;
+}
+function monoRoute(el){
+  if(el._mono) return; el._mono = true;
+  const ctx = audioCtx(); if(!ctx) return;
+  try{
+    const src = ctx.createMediaElementSource(el);
+    const split = ctx.createChannelSplitter(2);
+    const mono = ctx.createGain(); mono.channelCount = 1; mono.channelCountMode = 'explicit'; mono.channelInterpretation = 'speakers';
+    src.connect(split); split.connect(mono, 0); mono.connect(ctx.destination);
+  }catch(e){ console.warn('mono route', e); }
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { if(actx && actx.state === 'suspended') actx.resume().catch(() => {}); }, {passive: true}));
 let pendingResolve = null, keepAlive = null, hlText = null;
 function setPlaying(on){ $('#btnPlay').textContent = on ? '⏹ 정지' : '▶ 듣기'; $('#btnPlay').classList.toggle('on', on); }
 function stopSpeech(){
@@ -751,18 +770,23 @@ function speak(text, opt = {}){
       u.onend = () => done('end');
       u.onerror = e => done(e.error === 'interrupted' || e.error === 'canceled' ? 'stopped' : 'error');
       window.__utter = u; // GC 방지 (Chrome)
-      setTimeout(() => {
+      let waited = 0;
+      const tryStart = () => {
         if(pendingResolve !== resolve) return;
+        // 이전 음성이 아직 남아 있으면 완전히 멈출 때까지 기다림 (두 소리가 겹쳐 메아리처럼 들리는 것 방지)
+        if((speechSynthesis.speaking || speechSynthesis.pending) && waited < 600){ speechSynthesis.cancel(); waited += 50; setTimeout(tryStart, 50); return; }
         speechSynthesis.speak(u);
         if(v && /^Google/i.test(v.name)){ // Chrome 15초 끊김 방지
           keepAlive = setInterval(() => { if(speechSynthesis.speaking && !speechSynthesis.paused){ speechSynthesis.pause(); speechSynthesis.resume(); } }, 10000);
         }
-      }, 60);
+      };
+      setTimeout(tryStart, 60);
     };
     const useAz = opt.engine ? opt.engine === 'azure' : S.set.engine === 'azure';
     if(useAz && S.set.azureKey.trim()){
       azureTTS(text, rate, opt.azVoice).then(url => {
         if(pendingResolve !== resolve) return;
+        monoRoute(audioEl); audioCtx();
         audioEl.src = url;
         audioEl.ontimeupdate = hl ? () => { if(audioEl.duration) hlChar(Math.floor(audioEl.currentTime / audioEl.duration * text.length)); } : null;
         audioEl.onended = () => done('end');
@@ -789,7 +813,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recog = null, micStream = null;
 async function ensureMic(){
   if(micStream && micStream.active) return micStream;
-  micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}});
+  micStream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1}, echoCancellation:true, noiseSuppression:true, autoGainControl:true}});
   return micStream;
 }
 const SR_ERR = {'not-allowed':'마이크 권한이 거부되었습니다. 주소창의 🔒/마이크 아이콘에서 허용해 주세요.','service-not-allowed':'음성 인식 서비스를 사용할 수 없습니다. Chrome 또는 Edge 최신 버전을 사용하세요.','network':'음성 인식은 인터넷 연결이 필요합니다.','audio-capture':'마이크를 찾을 수 없습니다.','language-not-supported':'이 억양의 음성 인식이 지원되지 않습니다. 미국식으로 바꿔 보세요.'};
@@ -1531,7 +1555,7 @@ async function runAuto(shadow, readAll){
     if(id === S.runId){ S.running = false; stopAll(); }
   }
 }
-function playMine(){ const u = S.recUrls[S.idx]; if(!u) return Promise.resolve(); stopSpeech(); const a = $('#myAudio'); a.src = u; return new Promise(res => { a.onended = res; a.onerror = res; a.play().catch(res); }); }
+function playMine(){ const u = S.recUrls[S.idx]; if(!u) return Promise.resolve(); stopSpeech(); const a = $('#myAudio'); monoRoute(a); audioCtx(); a.src = u; return new Promise(res => { a.onended = res; a.onerror = res; a.play().catch(res); }); }
 
 /* ============================== 이벤트 ============================== */
 $('#btnPlay').onclick = () => playCurrent();
@@ -1663,6 +1687,7 @@ $('#englishOnly').checked = S.set.englishOnly; $('#englishOnly').onchange = e =>
 // 키보드
 document.addEventListener('keydown', e => {
   if(e.target.closest('textarea,input,select') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if(e.repeat){ if(e.key === ' ' || e.key === 'Enter') e.preventDefault(); return; } // 키를 누르고 있을 때 반복 재생 방지
   const k = e.key;
   if(k === ' '){ e.preventDefault(); if(S.running) stopAll(); else playCurrent(); }
   else if(k === 'ArrowLeft'){ e.preventDefault(); go(S.idx - 1); }
